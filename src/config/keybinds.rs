@@ -282,6 +282,10 @@ pub struct Keybinds {
     pub close_tab: ActionKeybinds,
     pub rename_pane: ActionKeybinds,
     pub edit_scrollback: ActionKeybinds,
+    pub scroll_pane_line_up: ActionKeybinds,
+    pub scroll_pane_line_down: ActionKeybinds,
+    pub scroll_pane_half_page_up: ActionKeybinds,
+    pub scroll_pane_half_page_down: ActionKeybinds,
     pub focus_pane_left: ActionKeybinds,
     pub focus_pane_down: ActionKeybinds,
     pub focus_pane_up: ActionKeybinds,
@@ -459,6 +463,22 @@ impl Config {
             close_tab: action!("keys.close_tab", &self.keys.close_tab),
             rename_pane: action!("keys.rename_pane", &self.keys.rename_pane),
             edit_scrollback: action!("keys.edit_scrollback", &self.keys.edit_scrollback),
+            scroll_pane_line_up: action!(
+                "keys.scroll_pane_line_up",
+                &self.keys.scroll_pane_line_up
+            ),
+            scroll_pane_line_down: action!(
+                "keys.scroll_pane_line_down",
+                &self.keys.scroll_pane_line_down
+            ),
+            scroll_pane_half_page_up: action!(
+                "keys.scroll_pane_half_page_up",
+                &self.keys.scroll_pane_half_page_up
+            ),
+            scroll_pane_half_page_down: action!(
+                "keys.scroll_pane_half_page_down",
+                &self.keys.scroll_pane_half_page_down
+            ),
             focus_pane_left: action!("keys.focus_pane_left", &self.keys.focus_pane_left),
             focus_pane_down: action!("keys.focus_pane_down", &self.keys.focus_pane_down),
             focus_pane_up: action!("keys.focus_pane_up", &self.keys.focus_pane_up),

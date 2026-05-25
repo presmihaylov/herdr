@@ -199,6 +199,14 @@ pub struct KeysConfig {
     pub rename_pane: BindingConfig,
     /// Open the focused pane scrollback in $EDITOR. Default: "prefix+e".
     pub edit_scrollback: BindingConfig,
+    /// Scroll the focused pane up by `mouse_scroll_lines` (same step as a wheel notch). Unset by default.
+    pub scroll_pane_line_up: BindingConfig,
+    /// Scroll the focused pane down by `mouse_scroll_lines`. Unset by default.
+    pub scroll_pane_line_down: BindingConfig,
+    /// Scroll the focused pane up by half a viewport. Unset by default.
+    pub scroll_pane_half_page_up: BindingConfig,
+    /// Scroll the focused pane down by half a viewport. Unset by default.
+    pub scroll_pane_half_page_down: BindingConfig,
     /// Focus the pane to the left. Default: "prefix+h".
     pub focus_pane_left: BindingConfig,
     /// Focus the pane below. Default: "prefix+j".
@@ -385,6 +393,10 @@ impl Default for KeysConfig {
             close_tab: BindingConfig::one("prefix+shift+x"),
             rename_pane: BindingConfig::one("prefix+shift+p"),
             edit_scrollback: BindingConfig::one("prefix+e"),
+            scroll_pane_line_up: BindingConfig::empty(),
+            scroll_pane_line_down: BindingConfig::empty(),
+            scroll_pane_half_page_up: BindingConfig::empty(),
+            scroll_pane_half_page_down: BindingConfig::empty(),
             focus_pane_left: BindingConfig::one("prefix+h"),
             focus_pane_down: BindingConfig::one("prefix+j"),
             focus_pane_up: BindingConfig::one("prefix+k"),

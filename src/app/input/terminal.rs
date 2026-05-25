@@ -726,6 +726,84 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn scroll_pane_line_up_scrolls_by_mouse_scroll_lines() {
+        let mut app = app_for_mouse_test();
+        let mut ws = Workspace::test_new("test");
+        let pane_id = ws.tabs[0].root_pane;
+        let pane_infos = ws.tabs[0].layout.panes(Rect::new(26, 2, 80, 18));
+        let info = pane_infos[0].clone();
+        ws.tabs[0].runtimes.insert(
+            pane_id,
+            crate::terminal::TerminalRuntime::test_with_scrollback_bytes(
+                info.inner_rect.width,
+                info.inner_rect.height,
+                16 * 1024,
+                &numbered_lines_bytes(64),
+            ),
+        );
+
+        app.state.workspaces = vec![ws];
+        app.state.active = Some(0);
+        app.state.selected = 0;
+        app.state.mode = Mode::Terminal;
+        app.state.view.pane_infos = pane_infos;
+        app.state.mouse_scroll_lines = 4;
+        app.state.keybinds.scroll_pane_line_up =
+            crate::config::ActionKeybinds::direct("ctrl+alt+u");
+
+        app.handle_terminal_key_headless(TerminalKey::new(
+            KeyCode::Char('u'),
+            KeyModifiers::CONTROL | KeyModifiers::ALT,
+        ));
+
+        let metrics = app
+            .state
+            .runtime_for_pane_in_workspace(&app.terminal_runtimes, 0, pane_id)
+            .and_then(crate::terminal::TerminalRuntime::scroll_metrics)
+            .expect("scroll metrics after line scroll");
+        assert_eq!(metrics.offset_from_bottom, 4);
+    }
+
+    #[tokio::test]
+    async fn scroll_pane_half_page_up_scrolls_by_half_viewport() {
+        let mut app = app_for_mouse_test();
+        let mut ws = Workspace::test_new("test");
+        let pane_id = ws.tabs[0].root_pane;
+        let pane_infos = ws.tabs[0].layout.panes(Rect::new(26, 2, 80, 18));
+        let info = pane_infos[0].clone();
+        ws.tabs[0].runtimes.insert(
+            pane_id,
+            crate::terminal::TerminalRuntime::test_with_scrollback_bytes(
+                info.inner_rect.width,
+                info.inner_rect.height,
+                16 * 1024,
+                &numbered_lines_bytes(64),
+            ),
+        );
+
+        app.state.workspaces = vec![ws];
+        app.state.active = Some(0);
+        app.state.selected = 0;
+        app.state.mode = Mode::Terminal;
+        app.state.view.pane_infos = pane_infos.clone();
+        app.state.keybinds.scroll_pane_half_page_up =
+            crate::config::ActionKeybinds::direct("ctrl+alt+y");
+
+        app.handle_terminal_key_headless(TerminalKey::new(
+            KeyCode::Char('y'),
+            KeyModifiers::CONTROL | KeyModifiers::ALT,
+        ));
+
+        let metrics = app
+            .state
+            .runtime_for_pane_in_workspace(&app.terminal_runtimes, 0, pane_id)
+            .and_then(crate::terminal::TerminalRuntime::scroll_metrics)
+            .expect("scroll metrics after half-page scroll");
+        let expected = ((info.inner_rect.height as usize) / 2).max(1);
+        assert_eq!(metrics.offset_from_bottom, expected);
+    }
+
+    #[tokio::test]
     async fn page_down_returns_to_bottom_after_page_up() {
         let mut app = app_for_mouse_test();
         let mut ws = Workspace::test_new("test");
