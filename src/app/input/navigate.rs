@@ -377,6 +377,38 @@ impl App {
             }
             NavigateAction::EditScrollback => {}
             NavigateAction::CopyMode => self.state.enter_copy_mode(&self.terminal_runtimes),
+            NavigateAction::ScrollPaneLineUp => {
+                scroll_focused_pane(
+                    &self.state,
+                    &self.terminal_runtimes,
+                    ScrollDir::Up,
+                    ScrollStep::Line,
+                );
+            }
+            NavigateAction::ScrollPaneLineDown => {
+                scroll_focused_pane(
+                    &self.state,
+                    &self.terminal_runtimes,
+                    ScrollDir::Down,
+                    ScrollStep::Line,
+                );
+            }
+            NavigateAction::ScrollPaneHalfPageUp => {
+                scroll_focused_pane(
+                    &self.state,
+                    &self.terminal_runtimes,
+                    ScrollDir::Up,
+                    ScrollStep::HalfPage,
+                );
+            }
+            NavigateAction::ScrollPaneHalfPageDown => {
+                scroll_focused_pane(
+                    &self.state,
+                    &self.terminal_runtimes,
+                    ScrollDir::Down,
+                    ScrollStep::HalfPage,
+                );
+            }
             NavigateAction::Zoom => {
                 self.zoom_focused_pane_via_api();
                 leave_navigate_mode(&mut self.state);
@@ -1439,6 +1471,10 @@ pub(crate) enum NavigateAction {
     ClosePane,
     EditScrollback,
     CopyMode,
+    ScrollPaneLineUp,
+    ScrollPaneLineDown,
+    ScrollPaneHalfPageUp,
+    ScrollPaneHalfPageDown,
     Zoom,
     EnterResizeMode,
     ResizePaneLeft,
@@ -1478,6 +1514,56 @@ fn copy_mode_survives_prefix_action(action: NavigateAction) -> bool {
             | NavigateAction::LastPane
             | NavigateAction::OpenNotificationTarget
     )
+}
+
+#[derive(Debug, Clone, Copy)]
+enum ScrollDir {
+    Up,
+    Down,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum ScrollStep {
+    Line,
+    HalfPage,
+}
+
+fn scroll_focused_pane(
+    state: &AppState,
+    terminal_runtimes: &TerminalRuntimeRegistry,
+    dir: ScrollDir,
+    step: ScrollStep,
+) {
+    let Some(ws_idx) = state.active else {
+        return;
+    };
+    let Some(ws) = state.workspaces.get(ws_idx) else {
+        return;
+    };
+    let Some(pane_id) = ws.focused_pane_id() else {
+        return;
+    };
+    let Some(rt) = state.runtime_for_pane_in_workspace(terminal_runtimes, ws_idx, pane_id) else {
+        return;
+    };
+    if let Some(input_state) = rt.input_state() {
+        if input_state.alternate_screen || input_state.mouse_reporting_enabled() {
+            return;
+        }
+    }
+    let height = state
+        .pane_info_by_id(pane_id)
+        .map(|info| info.inner_rect.height as usize)
+        .unwrap_or(10)
+        .max(1);
+    let lines = match step {
+        ScrollStep::Line => state.mouse_scroll_lines.max(1),
+        ScrollStep::HalfPage => (height / 2).max(1),
+    };
+    match dir {
+        ScrollDir::Up => state.scroll_pane_up(terminal_runtimes, pane_id, lines),
+        ScrollDir::Down => state.scroll_pane_down(terminal_runtimes, pane_id, lines),
+    }
 }
 
 fn indexed_navigation_action(
@@ -1575,6 +1661,16 @@ fn non_indexed_action_for_key(
         (&kb.rename_pane, NavigateAction::RenamePane),
         (&kb.edit_scrollback, NavigateAction::EditScrollback),
         (&kb.copy_mode, NavigateAction::CopyMode),
+        (&kb.scroll_pane_line_up, NavigateAction::ScrollPaneLineUp),
+        (&kb.scroll_pane_line_down, NavigateAction::ScrollPaneLineDown),
+        (
+            &kb.scroll_pane_half_page_up,
+            NavigateAction::ScrollPaneHalfPageUp,
+        ),
+        (
+            &kb.scroll_pane_half_page_down,
+            NavigateAction::ScrollPaneHalfPageDown,
+        ),
         (&kb.focus_pane_left, NavigateAction::FocusPaneLeft),
         (&kb.focus_pane_down, NavigateAction::FocusPaneDown),
         (&kb.focus_pane_up, NavigateAction::FocusPaneUp),
@@ -1829,6 +1925,23 @@ pub(super) fn execute_navigate_action_in_context(
         }
         NavigateAction::EditScrollback => {}
         NavigateAction::CopyMode => state.enter_copy_mode(terminal_runtimes),
+        NavigateAction::ScrollPaneLineUp => {
+            scroll_focused_pane(state, terminal_runtimes, ScrollDir::Up, ScrollStep::Line);
+        }
+        NavigateAction::ScrollPaneLineDown => {
+            scroll_focused_pane(state, terminal_runtimes, ScrollDir::Down, ScrollStep::Line);
+        }
+        NavigateAction::ScrollPaneHalfPageUp => {
+            scroll_focused_pane(state, terminal_runtimes, ScrollDir::Up, ScrollStep::HalfPage);
+        }
+        NavigateAction::ScrollPaneHalfPageDown => {
+            scroll_focused_pane(
+                state,
+                terminal_runtimes,
+                ScrollDir::Down,
+                ScrollStep::HalfPage,
+            );
+        }
         NavigateAction::Zoom => {
             state.toggle_zoom();
             leave_navigate_mode(state);
