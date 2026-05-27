@@ -258,9 +258,7 @@ impl App {
         let path = write_scrollback_temp_file(&scrollback)?;
 
         let quoted_path = shell_quote(&path.display().to_string());
-        let command = format!(
-            r#"scrollback_file={quoted_path}; eval "${{EDITOR:-vi}} \"\$scrollback_file\""; status=$?; rm -f "$scrollback_file"; exit $status"#
-        );
+        let command = scrollback_editor_command(&quoted_path);
         if let Err(err) = self.spawn_pane_command(&command, vec![path.clone()]) {
             let _ = fs::remove_file(&path);
             return Err(err);
@@ -640,7 +638,10 @@ fn action_for_key(
         (&kb.rename_pane, NavigateAction::RenamePane),
         (&kb.edit_scrollback, NavigateAction::EditScrollback),
         (&kb.scroll_pane_line_up, NavigateAction::ScrollPaneLineUp),
-        (&kb.scroll_pane_line_down, NavigateAction::ScrollPaneLineDown),
+        (
+            &kb.scroll_pane_line_down,
+            NavigateAction::ScrollPaneLineDown,
+        ),
         (
             &kb.scroll_pane_half_page_up,
             NavigateAction::ScrollPaneHalfPageUp,
@@ -848,7 +849,12 @@ pub(super) fn execute_navigate_action_in_context(
             scroll_focused_pane(state, terminal_runtimes, ScrollDir::Down, ScrollStep::Line);
         }
         NavigateAction::ScrollPaneHalfPageUp => {
-            scroll_focused_pane(state, terminal_runtimes, ScrollDir::Up, ScrollStep::HalfPage);
+            scroll_focused_pane(
+                state,
+                terminal_runtimes,
+                ScrollDir::Up,
+                ScrollStep::HalfPage,
+            );
         }
         NavigateAction::ScrollPaneHalfPageDown => {
             scroll_focused_pane(
@@ -961,6 +967,12 @@ fn leave_command_mode(state: &mut AppState) {
     };
 }
 
+fn scrollback_editor_command(quoted_path: &str) -> String {
+    format!(
+        r#"scrollback_file={quoted_path}; eval "${{HERDR_SCROLLBACK_EDITOR:-${{EDITOR:-vi}}}} \"\$scrollback_file\""; status=$?; rm -f "$scrollback_file"; exit $status"#
+    )
+}
+
 fn write_scrollback_temp_file(content: &str) -> io::Result<std::path::PathBuf> {
     let mut last_collision = None;
     for attempt in 0..16 {
@@ -1065,6 +1077,14 @@ mod tests {
 
         assert_eq!(state.mode, Mode::RenameWorkspace);
         assert_eq!(state.name_input, "test");
+    }
+
+    #[test]
+    fn scrollback_editor_command_prefers_dedicated_editor_env_var() {
+        let command = scrollback_editor_command("/tmp/herdr-scrollback-test.txt");
+
+        assert!(command.contains("${HERDR_SCROLLBACK_EDITOR:-${EDITOR:-vi}}"));
+        assert!(command.contains("/tmp/herdr-scrollback-test.txt"));
     }
 
     #[test]
@@ -1906,10 +1926,12 @@ navigate_pane_right = "ctrl+l"
 
         let output_path = unique_temp_path("edit-scrollback");
         let previous_editor = std::env::var_os("EDITOR");
+        let previous_scrollback_editor = std::env::var_os("HERDR_SCROLLBACK_EDITOR");
         std::env::set_var(
             "EDITOR",
             format!("sh -c 'cp \"$1\" {}' sh", output_path.display()),
         );
+        std::env::remove_var("HERDR_SCROLLBACK_EDITOR");
         app.state.keybinds.edit_scrollback = crate::config::ActionKeybinds::prefix("g");
 
         app.handle_key(TerminalKey::new(
@@ -1923,6 +1945,10 @@ navigate_pane_right = "ctrl+l"
         match previous_editor {
             Some(value) => std::env::set_var("EDITOR", value),
             None => std::env::remove_var("EDITOR"),
+        }
+        match previous_scrollback_editor {
+            Some(value) => std::env::set_var("HERDR_SCROLLBACK_EDITOR", value),
+            None => std::env::remove_var("HERDR_SCROLLBACK_EDITOR"),
         }
 
         let content = wait_for_file(&output_path);

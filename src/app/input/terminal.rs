@@ -542,10 +542,12 @@ mod tests {
 
         let output_path = unique_temp_path("direct-edit-scrollback");
         let previous_editor = std::env::var_os("EDITOR");
+        let previous_scrollback_editor = std::env::var_os("HERDR_SCROLLBACK_EDITOR");
         std::env::set_var(
             "EDITOR",
             format!("sh -c 'cp \"$1\" {}' sh", output_path.display()),
         );
+        std::env::remove_var("HERDR_SCROLLBACK_EDITOR");
         app.state.keybinds.edit_scrollback = crate::config::ActionKeybinds::direct("ctrl+alt+e");
 
         app.handle_terminal_key(TerminalKey::new(
@@ -557,6 +559,10 @@ mod tests {
         match previous_editor {
             Some(value) => std::env::set_var("EDITOR", value),
             None => std::env::remove_var("EDITOR"),
+        }
+        match previous_scrollback_editor {
+            Some(value) => std::env::set_var("HERDR_SCROLLBACK_EDITOR", value),
+            None => std::env::remove_var("HERDR_SCROLLBACK_EDITOR"),
         }
 
         let content = wait_for_file(&output_path);
