@@ -753,9 +753,14 @@ fn pane_custom_command_pty_builder_with_comspec(
 }
 
 pub(crate) fn scrollback_editor_argv(path: &std::path::Path) -> std::io::Result<Vec<String>> {
-    let editor = std::env::var("VISUAL")
+    let editor = std::env::var("HERDR_SCROLLBACK_EDITOR")
         .ok()
         .filter(|value| !value.trim().is_empty())
+        .or_else(|| {
+            std::env::var("VISUAL")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+        })
         .or_else(|| {
             std::env::var("EDITOR")
                 .ok()

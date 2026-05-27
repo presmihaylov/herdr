@@ -109,7 +109,7 @@ pub(crate) fn pane_custom_command_pty_builder_platform(
 pub(crate) fn scrollback_editor_argv(path: &std::path::Path) -> std::io::Result<Vec<String>> {
     let quoted_path = shell_quote(&path.display().to_string());
     let command = format!(
-        r#"scrollback_file={quoted_path}; eval "${{EDITOR:-vi}} \"\$scrollback_file\""; status=$?; rm -f "$scrollback_file"; exit $status"#
+        r#"scrollback_file={quoted_path}; eval "${{HERDR_SCROLLBACK_EDITOR:-${{EDITOR:-vi}}}} \"\$scrollback_file\""; status=$?; rm -f "$scrollback_file"; exit $status"#
     );
     Ok(vec!["/bin/sh".to_string(), "-c".to_string(), command])
 }
@@ -1561,5 +1561,14 @@ mod tests {
         assert_eq!(argv[1], "-c");
         assert!(argv[2].contains("EDITOR:-vi"));
         assert!(argv[2].contains("/tmp/herdr scrollback.txt"));
+    }
+
+    #[test]
+    fn scrollback_editor_argv_prefers_dedicated_editor_env_var() {
+        let path = std::path::Path::new("/tmp/herdr-scrollback-test.txt");
+        let argv = scrollback_editor_argv(path).unwrap();
+
+        assert!(argv[2].contains("${HERDR_SCROLLBACK_EDITOR:-${EDITOR:-vi}}"));
+        assert!(argv[2].contains("/tmp/herdr-scrollback-test.txt"));
     }
 }

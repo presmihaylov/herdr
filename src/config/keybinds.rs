@@ -660,7 +660,11 @@ impl Config {
             apply_action!(keybinds.edit_scrollback, edit_scrollback, source);
             apply_action!(keybinds.copy_mode, copy_mode, source);
             apply_action!(keybinds.scroll_pane_line_up, scroll_pane_line_up, source);
-            apply_action!(keybinds.scroll_pane_line_down, scroll_pane_line_down, source);
+            apply_action!(
+                keybinds.scroll_pane_line_down,
+                scroll_pane_line_down,
+                source
+            );
             apply_action!(
                 keybinds.scroll_pane_half_page_up,
                 scroll_pane_half_page_up,

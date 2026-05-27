@@ -1662,7 +1662,10 @@ fn non_indexed_action_for_key(
         (&kb.edit_scrollback, NavigateAction::EditScrollback),
         (&kb.copy_mode, NavigateAction::CopyMode),
         (&kb.scroll_pane_line_up, NavigateAction::ScrollPaneLineUp),
-        (&kb.scroll_pane_line_down, NavigateAction::ScrollPaneLineDown),
+        (
+            &kb.scroll_pane_line_down,
+            NavigateAction::ScrollPaneLineDown,
+        ),
         (
             &kb.scroll_pane_half_page_up,
             NavigateAction::ScrollPaneHalfPageUp,
@@ -1932,7 +1935,12 @@ pub(super) fn execute_navigate_action_in_context(
             scroll_focused_pane(state, terminal_runtimes, ScrollDir::Down, ScrollStep::Line);
         }
         NavigateAction::ScrollPaneHalfPageUp => {
-            scroll_focused_pane(state, terminal_runtimes, ScrollDir::Up, ScrollStep::HalfPage);
+            scroll_focused_pane(
+                state,
+                terminal_runtimes,
+                ScrollDir::Up,
+                ScrollStep::HalfPage,
+            );
         }
         NavigateAction::ScrollPaneHalfPageDown => {
             scroll_focused_pane(
@@ -3893,10 +3901,12 @@ navigate_pane_down = "ctrl+j"
 
         let output_path = unique_temp_path("edit-scrollback");
         let previous_editor = std::env::var_os("EDITOR");
+        let previous_scrollback_editor = std::env::var_os("HERDR_SCROLLBACK_EDITOR");
         std::env::set_var(
             "EDITOR",
             format!("sh -c 'cp \"$1\" {}' sh", output_path.display()),
         );
+        std::env::remove_var("HERDR_SCROLLBACK_EDITOR");
         app.state.keybinds.edit_scrollback = crate::config::ActionKeybinds::prefix("g");
 
         app.handle_key(TerminalKey::new(
@@ -3910,6 +3920,10 @@ navigate_pane_down = "ctrl+j"
         match previous_editor {
             Some(value) => std::env::set_var("EDITOR", value),
             None => std::env::remove_var("EDITOR"),
+        }
+        match previous_scrollback_editor {
+            Some(value) => std::env::set_var("HERDR_SCROLLBACK_EDITOR", value),
+            None => std::env::remove_var("HERDR_SCROLLBACK_EDITOR"),
         }
 
         let content = wait_for_file(&output_path);
