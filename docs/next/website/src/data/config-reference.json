@@ -698,6 +698,30 @@
           "description": "Enter keyboard copy mode for the focused pane."
         },
         {
+          "key": "keys.scroll_pane_line_up",
+          "type": "keybinding",
+          "default": "unset",
+          "description": "Scroll the focused pane up by `mouse_scroll_lines` (same step as a wheel notch). Unset by default."
+        },
+        {
+          "key": "keys.scroll_pane_line_down",
+          "type": "keybinding",
+          "default": "unset",
+          "description": "Scroll the focused pane down by `mouse_scroll_lines`. Unset by default."
+        },
+        {
+          "key": "keys.scroll_pane_half_page_up",
+          "type": "keybinding",
+          "default": "unset",
+          "description": "Scroll the focused pane up by half a viewport. Unset by default."
+        },
+        {
+          "key": "keys.scroll_pane_half_page_down",
+          "type": "keybinding",
+          "default": "unset",
+          "description": "Scroll the focused pane down by half a viewport. Unset by default."
+        },
+        {
           "key": "keys.focus_pane_left",
           "type": "keybinding",
           "default": "\"prefix+h\"",

@@ -554,6 +554,14 @@ pub(crate) struct KeysConfigOverlay {
     #[serde(skip_serializing_if = "Option::is_none")]
     copy_mode: Option<BindingConfig>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    scroll_pane_line_up: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scroll_pane_line_down: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scroll_pane_half_page_up: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scroll_pane_half_page_down: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     focus_pane_left: Option<BindingConfig>,
     #[serde(skip_serializing_if = "Option::is_none")]
     focus_pane_down: Option<BindingConfig>,
@@ -656,6 +664,10 @@ impl<'de> Deserialize<'de> for KeysConfig {
         apply_field!(rename_pane);
         apply_field!(edit_scrollback);
         apply_field!(copy_mode);
+        apply_field!(scroll_pane_line_up);
+        apply_field!(scroll_pane_line_down);
+        apply_field!(scroll_pane_half_page_up);
+        apply_field!(scroll_pane_half_page_down);
         apply_field!(focus_pane_left);
         apply_field!(focus_pane_down);
         apply_field!(focus_pane_up);
@@ -760,6 +772,13 @@ impl KeysConfig {
         copy_effective_action_field!(rename_pane, keybinds.rename_pane);
         copy_effective_action_field!(edit_scrollback, keybinds.edit_scrollback);
         copy_effective_action_field!(copy_mode, keybinds.copy_mode);
+        copy_effective_action_field!(scroll_pane_line_up, keybinds.scroll_pane_line_up);
+        copy_effective_action_field!(scroll_pane_line_down, keybinds.scroll_pane_line_down);
+        copy_effective_action_field!(scroll_pane_half_page_up, keybinds.scroll_pane_half_page_up);
+        copy_effective_action_field!(
+            scroll_pane_half_page_down,
+            keybinds.scroll_pane_half_page_down
+        );
         copy_effective_action_field!(focus_pane_left, keybinds.focus_pane_left);
         copy_effective_action_field!(focus_pane_down, keybinds.focus_pane_down);
         copy_effective_action_field!(focus_pane_up, keybinds.focus_pane_up);
