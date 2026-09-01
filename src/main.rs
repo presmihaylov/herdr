@@ -326,6 +326,10 @@ const DEFAULT_CONFIG: &str = r##"# herdr configuration
 # "workspaces" is accepted as an alias for "spaces".
 # agent_panel_sort = "spaces"
 
+# Which spaces the agent panel lists: "space" (only the space you are in) or "all".
+# "workspace"/"current" alias "space"; "workspaces"/"global" alias "all".
+# agent_panel_scope = "space"
+
 # Expanded agent rows. Built-ins are state_icon, state_text, workspace, tab, pane, agent,
 # terminal_title, and terminal_title_stripped.
 # Custom values reported through pane metadata use a $name token.

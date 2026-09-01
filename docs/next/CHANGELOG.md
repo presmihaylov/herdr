@@ -5,6 +5,7 @@
 ### Added
 - Added `ui.pane_scrollbars = false` to hide terminal pane scrollbars and reclaim their reserved column.
 - Added `ui.tab_bar_position = "bottom"` to place the desktop tab row below terminal panes.
+- The Agents panel now lists only the agents in the space you are in. A `space`/`all` control in the panel header switches scope, and `ui.agent_panel_scope = "all"` restores the previous all-spaces listing.
 
 ### Changed
 - Experimental options are no longer exposed in the Settings TUI and remain available through the config file.

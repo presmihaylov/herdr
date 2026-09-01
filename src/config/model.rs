@@ -106,6 +106,25 @@ impl AgentPanelSortConfig {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum AgentPanelScopeConfig {
+    #[default]
+    #[serde(alias = "workspace", alias = "current")]
+    Space,
+    #[serde(alias = "workspaces", alias = "global")]
+    All,
+}
+
+impl AgentPanelScopeConfig {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Space => "space",
+            Self::All => "all",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum HostCursorModeConfig {
@@ -826,6 +845,9 @@ pub struct UiConfig {
     pub tab_bar_position: TabBarPositionConfig,
     /// Agent sidebar ordering. Saved values are "spaces" or "priority". Default: "spaces".
     pub agent_panel_sort: AgentPanelSortConfig,
+    /// Which workspaces the agent sidebar lists. Saved values are "space" (the
+    /// workspace you are in) or "all". Default: "space".
+    pub agent_panel_scope: AgentPanelScopeConfig,
     /// Expanded sidebar row composition.
     pub sidebar: SidebarConfig,
     /// Accent color for highlights, borders, and navigation UI.
@@ -1029,6 +1051,7 @@ impl Default for UiConfig {
             hide_tab_bar_when_single_tab: false,
             tab_bar_position: TabBarPositionConfig::Top,
             agent_panel_sort: AgentPanelSortConfig::Spaces,
+            agent_panel_scope: AgentPanelScopeConfig::Space,
             sidebar: SidebarConfig::default(),
             accent: "cyan".into(),
             toast: ToastConfig::default(),
@@ -1221,6 +1244,32 @@ resume_agents_on_restore = false
 "#;
         let config: Config = toml::from_str(toml).unwrap();
         assert!(!config.session.resume_agents_on_restore);
+    }
+
+    #[test]
+    fn agent_panel_scope_config_parses_aliases_and_defaults() {
+        assert_eq!(
+            Config::default().ui.agent_panel_scope,
+            AgentPanelScopeConfig::Space
+        );
+
+        let config: Config = toml::from_str(
+            r#"
+[ui]
+agent_panel_scope = "all"
+"#,
+        )
+        .expect("config parses");
+        assert_eq!(config.ui.agent_panel_scope, AgentPanelScopeConfig::All);
+
+        let config: Config = toml::from_str(
+            r#"
+[ui]
+agent_panel_scope = "workspace"
+"#,
+        )
+        .expect("config parses");
+        assert_eq!(config.ui.agent_panel_scope, AgentPanelScopeConfig::Space);
     }
 
     #[test]

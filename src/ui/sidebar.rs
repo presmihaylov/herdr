@@ -12,7 +12,7 @@ use self::tokens::{ResolvedToken, ResolvedTokenKind, SpaceTokenContext};
 use super::scrollbar::{render_scrollbar, should_show_scrollbar};
 use super::status::{state_dot, state_label, state_label_color};
 use super::text::{display_width, display_width_u16, truncate_end};
-use crate::app::state::{AgentPanelSort, Palette};
+use crate::app::state::{AgentPanelScope, AgentPanelSort, Palette};
 use crate::app::{AppState, Mode};
 use crate::detect::AgentState;
 use crate::terminal::TerminalRuntimeRegistry;
@@ -89,6 +89,37 @@ pub(crate) fn agent_panel_toggle_rect(area: Rect, sort: AgentPanelSort) -> Rect 
     agent_panel_header_label_rect(area, agent_panel_sort_label(sort))
 }
 
+fn agent_panel_scope_label(scope: AgentPanelScope) -> &'static str {
+    match scope {
+        AgentPanelScope::Space => "space",
+        AgentPanelScope::All => "all",
+    }
+}
+
+const AGENT_PANEL_HEADER_SEP: &str = " · ";
+/// Columns reserved for the " agents" title so the controls never overlap it.
+const AGENT_PANEL_HEADER_TITLE_COLS: u16 = 8;
+
+/// Clickable rect of the scope control, left of the sort control. Empty when an
+/// API agent view owns the header, or when the header is too narrow for both.
+pub(crate) fn agent_panel_scope_toggle_rect(app: &AppState, area: Rect) -> Rect {
+    if app.agent_view_override.is_some() {
+        return Rect::default();
+    }
+    let sort_rect = agent_panel_toggle_rect(area, app.agent_panel_sort);
+    if sort_rect == Rect::default() {
+        return Rect::default();
+    }
+
+    let width = display_width_u16(agent_panel_scope_label(app.agent_panel_scope));
+    let needed = width.saturating_add(display_width_u16(AGENT_PANEL_HEADER_SEP));
+    let available = sort_rect.x.saturating_sub(area.x);
+    if available < needed.saturating_add(AGENT_PANEL_HEADER_TITLE_COLS) {
+        return Rect::default();
+    }
+    Rect::new(sort_rect.x - needed, area.y + 1, width, 1)
+}
+
 fn agent_panel_header_label_rect(area: Rect, label: &str) -> Rect {
     if area.width == 0 || area.height < 2 {
         return Rect::default();
@@ -129,8 +160,21 @@ fn agent_panel_entries_with_runtimes(
     terminal_runtimes: Option<&TerminalRuntimeRegistry>,
 ) -> Vec<AgentPanelEntry> {
     let mut entries = collect_agent_panel_entries_with_runtimes(app, terminal_runtimes);
+    apply_agent_panel_scope(app, &mut entries);
     crate::app::agent_view::apply_agent_view(app, &mut entries);
     entries
+}
+
+/// Restrict the sidebar to the workspace the user is looking at. An API-driven
+/// agent view brings its own filter, so it opts out of the local scope.
+fn apply_agent_panel_scope(app: &AppState, entries: &mut Vec<AgentPanelEntry>) {
+    if app.agent_panel_scope == AgentPanelScope::All || app.agent_view_override.is_some() {
+        return;
+    }
+    let Some(ws_idx) = crate::app::agent_view::presented_workspace_idx(app) else {
+        return;
+    };
+    entries.retain(|entry| entry.ws_idx == ws_idx);
 }
 
 fn collect_agent_panel_entries_with_runtimes(
@@ -1445,6 +1489,33 @@ fn render_agent_detail(
         );
     }
 
+    let scope_rect = agent_panel_scope_toggle_rect(app, area);
+    if scope_rect != Rect::default() {
+        let scope_label = agent_panel_scope_label(app.agent_panel_scope);
+        let scope_color = if app.agent_panel_scope == AgentPanelScope::Space {
+            p.accent
+        } else {
+            p.overlay0
+        };
+        frame.render_widget(
+            Paragraph::new(Line::from(vec![
+                Span::styled(
+                    scope_label,
+                    Style::default()
+                        .fg(scope_color)
+                        .add_modifier(Modifier::BOLD),
+                ),
+                Span::styled(AGENT_PANEL_HEADER_SEP, Style::default().fg(p.surface_dim)),
+            ])),
+            Rect::new(
+                scope_rect.x,
+                scope_rect.y,
+                area.x + area.width - scope_rect.x,
+                1,
+            ),
+        );
+    }
+
     let details = agent_panel_entries_from(app, terminal_runtimes);
     let metrics = agent_panel_scroll_metrics(app, area);
     let scrollbar_rect = agent_panel_scrollbar_rect(app, area);
@@ -1791,6 +1862,8 @@ rows = [[{ token = "git_status", fg = "#123456" }]]
         let mut app = crate::app::state::AppState::test_new();
         app.workspaces = vec![Workspace::test_new("one"), Workspace::test_new("two")];
         app.ensure_test_terminals();
+        // Covers cross-space ordering, so opt out of the default current-space scope.
+        app.agent_panel_scope = crate::app::state::AgentPanelScope::All;
         for (workspace, agent) in app.workspaces.iter().zip([Agent::Pi, Agent::Claude]) {
             let pane_id = workspace.tabs[0].root_pane;
             let terminal_id = workspace.tabs[0].panes[&pane_id]
@@ -1900,6 +1973,8 @@ rows = [[{ token = "git_status", fg = "#123456" }]]
             Workspace::test_new("three"),
         ];
         app.ensure_test_terminals();
+        // Covers cross-space ordering, so opt out of the default current-space scope.
+        app.agent_panel_scope = crate::app::state::AgentPanelScope::All;
         for workspace in &app.workspaces {
             let pane_id = workspace.tabs[0].root_pane;
             let terminal_id = workspace.tabs[0].panes[&pane_id]
@@ -2018,7 +2093,13 @@ rows = [[{ token = "git_status", fg = "#123456" }]]
         multi.test_add_tab(Some("logs"));
 
         app.workspaces = vec![single_auto, single_custom, multi];
+
+        // Covers cross-space ordering, so opt out of the default current-space scope.
+
+        app.agent_panel_scope = crate::app::state::AgentPanelScope::All;
         app.ensure_test_terminals();
+        // Covers cross-space ordering, so opt out of the default current-space scope.
+        app.agent_panel_scope = crate::app::state::AgentPanelScope::All;
         for (ws_idx, tab_idx, agent) in [
             (0, 0, Agent::Pi),
             (1, 0, Agent::Claude),
@@ -2064,6 +2145,8 @@ rows = [[{ token = "git_status", fg = "#123456" }]]
             Workspace::test_new("four"),
         ];
         app.ensure_test_terminals();
+        // Covers cross-space ordering, so opt out of the default current-space scope.
+        app.agent_panel_scope = crate::app::state::AgentPanelScope::All;
         app.active = Some(0);
         app.selected = 0;
         app.agent_panel_sort = crate::app::state::AgentPanelSort::Priority;
@@ -2102,6 +2185,8 @@ rows = [[{ token = "git_status", fg = "#123456" }]]
         let mut app = crate::app::state::AppState::test_new();
         app.workspaces = vec![Workspace::test_new("one"), Workspace::test_new("two")];
         app.ensure_test_terminals();
+        // Covers cross-space ordering, so opt out of the default current-space scope.
+        app.agent_panel_scope = crate::app::state::AgentPanelScope::All;
 
         for ws_idx in 0..app.workspaces.len() {
             let pane = app.workspaces[ws_idx].tabs[0].root_pane;
@@ -2132,6 +2217,8 @@ rows = [[{ token = "git_status", fg = "#123456" }]]
             .map(|idx| Workspace::test_new(&format!("workspace-{idx}")))
             .collect();
         app.ensure_test_terminals();
+        // Covers cross-space ordering, so opt out of the default current-space scope.
+        app.agent_panel_scope = crate::app::state::AgentPanelScope::All;
 
         for ws_idx in 0..app.workspaces.len() {
             let pane = app.workspaces[ws_idx].tabs[0].root_pane;
@@ -2168,6 +2255,8 @@ rows = [[{ token = "git_status", fg = "#123456" }]]
         let mut app = crate::app::state::AppState::test_new();
         app.workspaces = vec![first, second];
         app.ensure_test_terminals();
+        // Covers cross-space ordering, so opt out of the default current-space scope.
+        app.agent_panel_scope = crate::app::state::AgentPanelScope::All;
         app.agent_panel_sort = crate::app::state::AgentPanelSort::Priority;
 
         let set_state = |app: &mut crate::app::state::AppState, ws_idx: usize, pane_id, state| {
@@ -2843,5 +2932,112 @@ rows = [[{ token = "git_status", fg = "#123456" }]]
                 },
             ]
         );
+    }
+
+    fn app_with_agents_in_three_spaces() -> crate::app::state::AppState {
+        let mut app = crate::app::state::AppState::test_new();
+        app.workspaces = vec![
+            Workspace::test_new("main"),
+            Workspace::test_new("agents"),
+            Workspace::test_new("scratch"),
+        ];
+        app.ensure_test_terminals();
+        for ws_idx in 0..3 {
+            let pane_id = app.workspaces[ws_idx].tabs[0].root_pane;
+            let terminal_id = app.workspaces[ws_idx].tabs[0].panes[&pane_id]
+                .attached_terminal_id
+                .clone();
+            app.terminals
+                .get_mut(&terminal_id)
+                .expect("test terminal")
+                .detected_agent = Some(Agent::Claude);
+        }
+        app.active = Some(0);
+        app.selected = 0;
+        app.mode = crate::app::state::Mode::Terminal;
+        app
+    }
+
+    #[test]
+    fn agent_panel_scope_defaults_to_the_active_space() {
+        let mut app = app_with_agents_in_three_spaces();
+        app.active = Some(1);
+
+        let entries = agent_panel_entries(&app);
+
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].ws_idx, 1);
+        assert_eq!(entries[0].primary_label, "agents");
+    }
+
+    #[test]
+    fn agent_panel_scope_all_lists_every_space() {
+        let mut app = app_with_agents_in_three_spaces();
+        app.agent_panel_scope = crate::app::state::AgentPanelScope::All;
+
+        let entries = agent_panel_entries(&app);
+
+        assert_eq!(
+            entries.iter().map(|entry| entry.ws_idx).collect::<Vec<_>>(),
+            [0, 1, 2]
+        );
+    }
+
+    #[test]
+    fn agent_panel_scope_follows_the_navigated_space() {
+        let mut app = app_with_agents_in_three_spaces();
+        app.mode = crate::app::state::Mode::Navigate;
+        app.selected = 2;
+
+        let entries = agent_panel_entries(&app);
+
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].ws_idx, 2);
+    }
+
+    #[test]
+    fn all_agent_panel_entries_ignores_the_scope() {
+        let app = app_with_agents_in_three_spaces();
+
+        assert_eq!(all_agent_panel_entries(&app).len(), 3);
+    }
+
+    #[test]
+    fn agent_panel_scope_control_sits_left_of_the_sort_control() {
+        let app = app_with_agents_in_three_spaces();
+        let area = Rect::new(0, 0, 40, 12);
+
+        let scope = agent_panel_scope_toggle_rect(&app, area);
+        let sort = agent_panel_toggle_rect(area, app.agent_panel_sort);
+
+        assert_eq!(scope.y, sort.y);
+        assert!(scope.x + scope.width < sort.x);
+        assert_eq!(scope.width, display_width_u16("space"));
+    }
+
+    #[test]
+    fn agent_panel_scope_control_hides_when_the_sidebar_is_narrow() {
+        let app = app_with_agents_in_three_spaces();
+
+        assert_eq!(
+            agent_panel_scope_toggle_rect(&app, Rect::new(0, 0, 14, 12)),
+            Rect::default()
+        );
+    }
+
+    #[test]
+    fn agent_panel_header_renders_the_scope_and_sort_controls() {
+        let app = app_with_agents_in_three_spaces();
+        let area = Rect::new(0, 0, 26, 12);
+        let mut terminal = Terminal::new(TestBackend::new(26, 12)).unwrap();
+        terminal
+            .draw(|frame| render_agent_detail(&app, &TerminalRuntimeRegistry::new(), frame, area))
+            .expect("agent panel renders");
+
+        let buffer = terminal.backend().buffer();
+        let header: String = (0..26)
+            .map(|x| buffer[(x, area.y + 1)].symbol().to_owned())
+            .collect();
+        assert_eq!(header.trim_end(), " agents    space · grouped");
     }
 }
