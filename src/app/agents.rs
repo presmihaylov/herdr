@@ -142,6 +142,33 @@ impl App {
             })
     }
 
+    /// Mutes or unmutes this agent's notifications. `muted` of `None` toggles.
+    pub(super) fn set_agent_notifications_muted(
+        &mut self,
+        target: &str,
+        muted: Option<bool>,
+    ) -> Result<crate::api::schema::AgentInfo, TerminalTargetError> {
+        let resolved = self.resolve_agent_target(target)?;
+        let Some(terminal) = self
+            .state
+            .terminals
+            .values_mut()
+            .find(|terminal| terminal.id.to_string() == resolved.terminal_id)
+        else {
+            return Err(TerminalTargetError::NotFound {
+                target: target.to_string(),
+            });
+        };
+        terminal.notifications_muted = muted.unwrap_or(!terminal.notifications_muted);
+        self.state.mark_session_dirty();
+        self.schedule_session_save();
+        self.emit_pane_updated(resolved.ws_idx, resolved.pane_id);
+        self.agent_info(resolved.ws_idx, resolved.pane_id)
+            .ok_or_else(|| TerminalTargetError::NotFound {
+                target: target.to_string(),
+            })
+    }
+
     pub(super) fn start_agent(
         &mut self,
         params: AgentStartParams,
@@ -387,6 +414,7 @@ impl App {
             tab_id: pane.tab_id,
             pane_id: pane.pane_id,
             focused: pane.focused,
+            notifications_muted: terminal.notifications_muted,
             launch_pending: terminal.managed_agent_launch_pending(),
             interactive_ready: terminal.managed_agent_interactive_ready(),
             state_change_seq: terminal.last_agent_state_change_seq.unwrap_or(0),

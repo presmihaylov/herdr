@@ -1222,6 +1222,24 @@
     },
     "request": {
       "$defs": {
+        "AgentMuteParams": {
+          "properties": {
+            "muted": {
+              "description": "Absent toggles the current value.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "target": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "type": "object"
+        },
         "AgentPromptParams": {
           "properties": {
             "target": {
@@ -5032,6 +5050,22 @@
         {
           "properties": {
             "method": {
+              "const": "agent.mute",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/AgentMuteParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
               "const": "agent.view.set",
               "type": "string"
             },
@@ -6189,6 +6223,9 @@
                 "string",
                 "null"
               ]
+            },
+            "notifications_muted": {
+              "type": "boolean"
             },
             "pane_id": {
               "type": "string"

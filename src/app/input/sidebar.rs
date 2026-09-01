@@ -844,6 +844,54 @@ mod tests {
     }
 
     #[test]
+    fn right_clicking_an_agent_row_offers_the_mute_toggle() {
+        let mut app = app_for_mouse_test();
+        let mut ws = Workspace::test_new("test");
+        ws.tabs[0].set_custom_name("main".into());
+        let pane = ws.tabs[0].root_pane;
+        app.state.workspaces = vec![ws];
+        app.state.ensure_test_terminals();
+        let terminal_id = app.state.workspaces[0].tabs[0].panes[&pane]
+            .attached_terminal_id
+            .clone();
+        app.state
+            .terminals
+            .get_mut(&terminal_id)
+            .unwrap()
+            .detected_agent = Some(Agent::Claude);
+        app.state.active = Some(0);
+        app.state.selected = 0;
+        app.state.mode = Mode::Terminal;
+
+        let row = (0..app.state.view.sidebar_rect.height)
+            .find(|row| app.state.agent_detail_target_at(*row).is_some())
+            .expect("agent row");
+        app.handle_mouse(mouse(MouseEventKind::Down(MouseButton::Right), 2, row));
+
+        assert_eq!(app.state.mode, Mode::ContextMenu);
+        let menu = app.state.context_menu.as_ref().expect("agent context menu");
+        assert!(matches!(
+            menu.kind,
+            crate::app::state::ContextMenuKind::Agent {
+                pane_id, muted: false, ..
+            } if pane_id == pane
+        ));
+        assert_eq!(menu.items(), vec!["Focus agent", "Mute notifications"]);
+
+        let menu = app.state.context_menu.take().expect("agent context menu");
+        app.apply_context_menu_action_via_api(menu, 1);
+
+        assert!(
+            app.state.terminals[&terminal_id].notifications_muted,
+            "muting through the menu should mute the agent"
+        );
+
+        app.handle_mouse(mouse(MouseEventKind::Down(MouseButton::Right), 2, row));
+        let menu = app.state.context_menu.as_ref().expect("agent context menu");
+        assert_eq!(menu.items(), vec!["Focus agent", "Unmute notifications"]);
+    }
+
+    #[test]
     fn clicking_agent_panel_toggle_switches_sort() {
         let mut app = app_for_mouse_test();
         app.state.workspaces = vec![Workspace::test_new("test")];

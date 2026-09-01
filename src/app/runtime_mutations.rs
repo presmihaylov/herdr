@@ -124,6 +124,14 @@ impl App {
         self.dispatch_runtime_mutation(id, Method::PaneRename(params))
     }
 
+    pub(crate) fn runtime_agent_mute(
+        &mut self,
+        id: &'static str,
+        params: crate::api::schema::AgentMuteParams,
+    ) -> String {
+        self.dispatch_runtime_mutation(id, Method::AgentMute(params))
+    }
+
     pub(crate) fn runtime_pane_input_set(
         &mut self,
         id: &'static str,

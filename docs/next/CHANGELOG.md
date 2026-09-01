@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Agents can now be muted per agent from the agents panel right-click menu or the `agent.mute` API method, which suppresses that agent's sound, toast, and system notifications. Muted rows show a `muted` marker and the state survives a session restore.
 - Custom themes can now define separate light and dark color overrides when automatic theme switching is enabled. (#837, thanks @aneym)
 
 ### Fixed

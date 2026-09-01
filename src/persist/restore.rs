@@ -496,6 +496,7 @@ fn restore_tab(
             .and_then(|pane| pane.managed_agent_kind.as_deref())
             .and_then(crate::detect::parse_canonical_agent_label);
         let saved_launch_argv = saved_pane.and_then(|p| p.launch_argv.clone());
+        let saved_notifications_muted = saved_pane.is_some_and(|p| p.notifications_muted);
         let saved_agent_session = saved_pane.and_then(|p| p.agent_session.as_ref());
         let saved_history =
             old_id.and_then(|old_id| history.and_then(|history| history.panes.get(old_id)));
@@ -540,6 +541,7 @@ fn restore_tab(
             if let Some(label) = saved_label {
                 terminal.set_manual_label(label);
             }
+            terminal.notifications_muted = saved_notifications_muted;
             if let Some(session) = restored_agent_session {
                 terminal.set_persisted_agent_session(session);
             }
@@ -637,6 +639,7 @@ fn restore_tab(
                 if let Some(label) = saved_label {
                     terminal.set_manual_label(label);
                 }
+                terminal.notifications_muted = saved_notifications_muted;
                 if let Some(session) = restored_agent_session {
                     terminal.set_persisted_agent_session(session);
                 }
@@ -1198,6 +1201,7 @@ mod tests {
                                 value: "opencode-session".into(),
                             }),
                             launch_argv: None,
+                            notifications_muted: true,
                         },
                     )]),
                     zoomed: false,
@@ -1238,6 +1242,10 @@ mod tests {
         );
         assert_eq!(terminal.agent_name, None);
         assert_eq!(terminal.manual_label.as_deref(), Some("reviewer"));
+        assert!(
+            terminal.notifications_muted,
+            "a muted agent should stay muted across a restore"
+        );
         let session = terminal
             .persisted_agent_session
             .as_ref()
@@ -1279,6 +1287,7 @@ mod tests {
                                 managed_agent_kind: None,
                                 agent_session: None,
                                 launch_argv: None,
+                                notifications_muted: false,
                             },
                         ),
                         (
@@ -1290,6 +1299,7 @@ mod tests {
                                 managed_agent_kind: None,
                                 agent_session: None,
                                 launch_argv: None,
+                                notifications_muted: false,
                             },
                         ),
                     ]),
@@ -1343,6 +1353,7 @@ mod tests {
                     managed_agent_kind: None,
                     agent_session: None,
                     launch_argv: None,
+                    notifications_muted: false,
                 },
             )
         };
@@ -1358,6 +1369,7 @@ mod tests {
                 value: "codex-session".into(),
             }),
             launch_argv: None,
+            notifications_muted: false,
         };
         let snapshot = SessionSnapshot {
             version: super::super::snapshot::SNAPSHOT_VERSION,
@@ -1509,6 +1521,7 @@ mod tests {
                                 value: "codex-session".into(),
                             }),
                             launch_argv: None,
+                            notifications_muted: false,
                         },
                     )]),
                     zoomed: false,
@@ -1670,6 +1683,7 @@ mod tests {
                 managed_agent_kind: None,
                 agent_session: None,
                 launch_argv: None,
+                notifications_muted: false,
             },
         );
         let history = SessionHistorySnapshot {
