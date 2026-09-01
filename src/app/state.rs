@@ -1286,6 +1286,12 @@ pub enum ContextMenuKind {
         has_manual_label: bool,
         right_click_passthrough: bool,
     },
+    Agent {
+        ws_idx: usize,
+        tab_idx: usize,
+        pane_id: PaneId,
+        muted: bool,
+    },
 }
 
 /// Right-click context menu state.
@@ -1300,6 +1306,12 @@ impl ContextMenuState {
     pub fn items(&self) -> Vec<&'static str> {
         match self.kind {
             ContextMenuKind::Workspace { .. } => vec!["Rename", "Close"],
+            ContextMenuKind::Agent { muted: false, .. } => {
+                vec!["Focus agent", "Mute notifications"]
+            }
+            ContextMenuKind::Agent { muted: true, .. } => {
+                vec!["Focus agent", "Unmute notifications"]
+            }
             ContextMenuKind::GitWorkspace {
                 is_linked_worktree: false,
                 has_worktree_children: false,
@@ -2320,6 +2332,23 @@ impl AppState {
                 }
                 ContextMenuKind::Tab { ws_idx, tab_idx } => {
                     assert_tab_index(ws_idx, tab_idx, "context menu tab")
+                }
+                ContextMenuKind::Agent {
+                    ws_idx,
+                    tab_idx,
+                    pane_id,
+                    ..
+                } => {
+                    assert_tab_index(ws_idx, tab_idx, "context menu agent tab");
+                    assert!(
+                        self.workspaces[ws_idx].tabs[tab_idx]
+                            .panes
+                            .contains_key(&pane_id),
+                        "context menu agent references pane {:?} outside workspace {} tab {}",
+                        pane_id,
+                        ws_idx,
+                        tab_idx
+                    );
                 }
                 ContextMenuKind::Pane {
                     ws_idx,

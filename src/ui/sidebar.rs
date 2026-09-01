@@ -19,6 +19,9 @@ use crate::terminal::TerminalRuntimeRegistry;
 
 const WORKSPACE_SECTION_HEADER_ROWS: u16 = 2;
 const AGENT_PANEL_HEADER_ROWS: u16 = 3;
+/// Right-aligned marker on a row whose agent has notifications muted.
+const AGENT_MUTED_MARKER: &str = "muted ";
+const AGENT_MUTED_MARKER_MIN_WIDTH: u16 = 20;
 
 pub(crate) struct AgentPanelEntry {
     pub ws_idx: usize,
@@ -35,6 +38,7 @@ pub(crate) struct AgentPanelEntry {
     pub state: AgentState,
     pub seen: bool,
     pub last_agent_state_change_seq: Option<u64>,
+    pub notifications_muted: bool,
     pub state_labels: std::collections::HashMap<String, String>,
     pub tokens: std::collections::HashMap<String, String>,
 }
@@ -219,6 +223,7 @@ fn collect_agent_panel_entries_with_runtimes(
                         state: detail.state,
                         seen: detail.seen,
                         last_agent_state_change_seq: detail.last_agent_state_change_seq,
+                        notifications_muted: detail.notifications_muted,
                         state_labels: detail.state_labels,
                         tokens: detail.tokens,
                     }
@@ -1590,6 +1595,11 @@ fn render_agent_detail(
         let agent_style = Style::default().fg(p.overlay0).add_modifier(Modifier::DIM);
         let state_icon = state_icon(detail.state, detail.seen, app.status_indicators, p);
 
+        // A muted agent still shows its state, so mark the row instead of hiding it.
+        let muted_marker = (detail.notifications_muted
+            && body.width >= AGENT_MUTED_MARKER_MIN_WIDTH)
+            .then_some(AGENT_MUTED_MARKER);
+        let marker_cols = muted_marker.map_or(0, display_width_u16);
         for (row_index, resolved) in rows.iter().take(height as usize).enumerate() {
             let mut spans = vec![Span::raw(if row_index == 0 { " " } else { "   " })];
             spans.extend(resolved_token_spans(
@@ -1601,11 +1611,23 @@ fn render_agent_detail(
                 agent_style,
                 p,
                 body.width
-                    .saturating_sub(if row_index == 0 { 1 } else { 3 }) as usize,
+                    .saturating_sub(if row_index == 0 { 1 } else { 3 })
+                    .saturating_sub(marker_cols) as usize,
             ));
             frame.render_widget(
                 Paragraph::new(Line::from(spans)).style(row_style),
                 Rect::new(body.x, row_y + row_index as u16, body.width, 1),
+            );
+        }
+        if let Some(marker) = muted_marker {
+            frame.render_widget(
+                Paragraph::new(Span::styled(
+                    marker,
+                    Style::default().fg(p.overlay0).add_modifier(Modifier::DIM),
+                ))
+                .alignment(Alignment::Right)
+                .style(row_style),
+                Rect::new(body.x, row_y, body.width, 1),
             );
         }
         row_y = row_y
@@ -2065,6 +2087,51 @@ rows = [[{ token = "git_status", fg = "#123456" }]]
         assert_eq!(metrics.max_offset_from_bottom, 0);
         assert_eq!(row_text(buffer, body.y, body.width), " pi");
         assert_eq!(row_text(buffer, body.y + 1, body.width), " claude");
+    }
+
+    #[test]
+    fn muted_agent_row_shows_a_right_aligned_marker() {
+        let mut app = crate::app::state::AppState::test_new();
+        app.workspaces = vec![Workspace::test_new("one"), Workspace::test_new("two")];
+        app.ensure_test_terminals();
+        for (workspace, agent) in app.workspaces.iter().zip([Agent::Pi, Agent::Claude]) {
+            let pane_id = workspace.tabs[0].root_pane;
+            let terminal_id = workspace.tabs[0].panes[&pane_id]
+                .attached_terminal_id
+                .clone();
+            app.terminals.get_mut(&terminal_id).unwrap().detected_agent = Some(agent);
+        }
+        app.sidebar_agents.rows = vec![vec![crate::config::AgentSidebarToken::Agent]];
+        let first_pane = app.workspaces[0].tabs[0].root_pane;
+        let first_terminal = app.workspaces[0].tabs[0].panes[&first_pane]
+            .attached_terminal_id
+            .clone();
+        app.terminals
+            .get_mut(&first_terminal)
+            .unwrap()
+            .notifications_muted = true;
+
+        let area = Rect::new(0, 0, 24, 5);
+        let body = agent_panel_body_rect(area, false);
+        let mut terminal = Terminal::new(TestBackend::new(area.width, area.height)).unwrap();
+        terminal
+            .draw(|frame| render_agent_detail(&app, &TerminalRuntimeRegistry::new(), frame, area))
+            .unwrap();
+        let buffer = terminal.backend().buffer();
+
+        let muted_row = row_text(buffer, body.y, body.width);
+        assert!(muted_row.starts_with(" pi"), "row was {muted_row:?}");
+        assert!(
+            muted_row.trim_end().ends_with("muted"),
+            "row was {muted_row:?}"
+        );
+        assert!(!row_text(buffer, body.y + 1, body.width).contains("muted"));
+
+        let marker_x = body.x + body.width - display_width_u16(AGENT_MUTED_MARKER);
+        assert!(buffer[(marker_x, body.y)]
+            .style()
+            .add_modifier
+            .contains(Modifier::DIM));
     }
 
     #[test]

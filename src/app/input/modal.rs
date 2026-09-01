@@ -772,6 +772,40 @@ pub(super) fn apply_context_menu_action(
 ) {
     let item = menu.items().get(idx).copied();
     match (menu.kind, item) {
+        (
+            ContextMenuKind::Agent {
+                ws_idx,
+                tab_idx,
+                pane_id,
+                ..
+            },
+            Some("Focus agent"),
+        ) => {
+            state.selected = ws_idx;
+            state.active = Some(ws_idx);
+            state.switch_tab(tab_idx);
+            state.focus_pane_in_workspace(ws_idx, pane_id);
+            state.mode = Mode::Terminal;
+        }
+        (
+            ContextMenuKind::Agent {
+                ws_idx, pane_id, ..
+            },
+            Some("Mute notifications" | "Unmute notifications"),
+        ) => {
+            if let Some(terminal_id) = state
+                .workspaces
+                .get(ws_idx)
+                .and_then(|ws| ws.pane_state(pane_id))
+                .map(|pane| pane.attached_terminal_id.clone())
+            {
+                if let Some(terminal) = state.terminals.get_mut(&terminal_id) {
+                    terminal.notifications_muted = !terminal.notifications_muted;
+                    state.mark_session_dirty();
+                }
+            }
+            state.mode = Mode::Terminal;
+        }
         (ContextMenuKind::GitWorkspace { ws_idx, .. }, Some("New worktree")) => {
             state.request_new_linked_worktree = Some(ws_idx);
             leave_modal(state);
@@ -1268,6 +1302,35 @@ impl App {
                 if !self.close_active_tab_via_api_requires_confirmation() {
                     leave_modal(&mut self.state);
                 }
+            }
+            (
+                ContextMenuKind::Agent {
+                    ws_idx, pane_id, ..
+                },
+                Some("Focus agent"),
+            ) => {
+                self.focus_pane_internal_via_api(ws_idx, pane_id);
+                self.state.mode = Mode::Terminal;
+            }
+            (
+                ContextMenuKind::Agent {
+                    ws_idx,
+                    pane_id,
+                    muted,
+                    ..
+                },
+                Some("Mute notifications" | "Unmute notifications"),
+            ) => {
+                if let Some(target) = self.public_pane_id(ws_idx, pane_id) {
+                    self.runtime_agent_mute(
+                        "tui.agent.mute",
+                        crate::api::schema::AgentMuteParams {
+                            target,
+                            muted: Some(!muted),
+                        },
+                    );
+                }
+                self.state.mode = Mode::Terminal;
             }
             (ContextMenuKind::Pane { pane_id, .. }, Some("Rename pane")) => {
                 open_rename_pane(&mut self.state, pane_id);
