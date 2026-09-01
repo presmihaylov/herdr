@@ -1062,6 +1062,16 @@
           ]
         },
         {
+          "key": "ui.agent_panel_scope",
+          "type": "enum",
+          "default": "\"space\"",
+          "description": "Which spaces the Agent sidebar lists. \"space\" shows only the space you are in; \"all\" shows every space. \"workspace\" and \"current\" are aliases for \"space\"; \"workspaces\" and \"global\" are aliases for \"all\".",
+          "values": [
+            "space",
+            "all"
+          ]
+        },
+        {
           "key": "ui.sidebar.agents.row_gap",
           "type": "integer",
           "default": "0",

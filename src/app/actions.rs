@@ -4269,6 +4269,8 @@ mod tests {
 
         let mut state = AppState::test_new();
         state.workspaces = vec![first, second];
+        // Covers cross-space ordering, so opt out of the default current-space scope.
+        state.agent_panel_scope = crate::app::state::AgentPanelScope::All;
         state.ensure_test_terminals();
         state.active = Some(0);
         state.selected = 0;
@@ -4302,6 +4304,8 @@ mod tests {
 
         let mut state = AppState::test_new();
         state.workspaces = vec![first, second];
+        // Covers cross-space ordering, so opt out of the default current-space scope.
+        state.agent_panel_scope = crate::app::state::AgentPanelScope::All;
         state.active = Some(0);
         state.selected = 0;
         state.mode = Mode::Terminal;
@@ -4339,6 +4343,8 @@ mod tests {
 
         let mut state = AppState::test_new();
         state.workspaces = vec![first, second];
+        // Covers cross-space ordering, so opt out of the default current-space scope.
+        state.agent_panel_scope = crate::app::state::AgentPanelScope::All;
         state.ensure_test_terminals();
         state.active = Some(0);
         state.selected = 0;

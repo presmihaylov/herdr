@@ -1546,10 +1546,9 @@ fn scroll_focused_pane(
     let Some(rt) = state.runtime_for_pane_in_workspace(terminal_runtimes, ws_idx, pane_id) else {
         return;
     };
-    if let Some(input_state) = rt.input_state() {
-        if input_state.alternate_screen || input_state.mouse_reporting_enabled() {
-            return;
-        }
+    // Narrow accessors only: this runs on a per-keystroke path.
+    if rt.alternate_screen_active() || rt.mouse_reporting_enabled() {
+        return;
     }
     let height = state
         .pane_info_by_id(pane_id)
